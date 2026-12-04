@@ -12,6 +12,27 @@ class HistoryViewModel extends ChangeNotifier {
   bool isLoading = false;
   String? error;
 
+  /// Evaluación cuyo detalle se abre al llegar a Historial (p. ej. tras terminar un test).
+  int? pendingDetailId;
+
+  /// Recarga el historial (para que incluya la evaluación recién guardada) y deja
+  /// pendiente abrir su detalle.
+  Future<void> showDetailAfterLoad(int id) {
+    pendingDetailId = id;
+    return fetchHistory();
+  }
+
+  /// Devuelve la evaluación pendiente (si ya está cargada) y limpia la marca.
+  HistoryItem? takePendingDetail() {
+    final id = pendingDetailId;
+    if (id == null || isLoading) return null;
+    pendingDetailId = null;
+    for (final record in historyRecords) {
+      if (record.id == id) return record;
+    }
+    return null;
+  }
+
   Future<void> fetchHistory() async {
     isLoading = true;
     error = null;

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../viewmodels/question_viewmodel.dart';
+import '../../../history_results/presentation/viewmodels/history_viewmodel.dart';
 import 'package:go_router/go_router.dart'; // <--- Importación asegurada
 
 class QuestionScreen extends StatefulWidget {
@@ -416,8 +417,11 @@ class _QuestionScreenState extends State<QuestionScreen> {
                       ),
                       onPressed: () {
                         Navigator.of(modalContext).pop(); // Cierra el modal de forma limpia
+                        final int id = result.id;
+                        // Historial se recarga y abre el detalle de esta evaluación.
+                        if (id > 0) context.read<HistoryViewModel>().showDetailAfterLoad(id);
                         context.read<QuestionViewModel>().reset();
-                        context.go('/results'); // Redirige directamente a la pestaña global de resultados
+                        context.go('/history');
                       },
                       child: const Text('Ver resultados'),
                     ),

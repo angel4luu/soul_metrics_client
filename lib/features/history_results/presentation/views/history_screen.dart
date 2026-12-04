@@ -18,7 +18,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<HistoryViewModel>().fetchHistory();
+      final viewModel = context.read<HistoryViewModel>();
+      if (!viewModel.isLoading) viewModel.fetchHistory(); // ya puede venir cargando desde el test
     });
   }
 
@@ -31,6 +32,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final viewModel = context.watch<HistoryViewModel>();
+    if (viewModel.pendingDetailId != null && !viewModel.isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final record = context.read<HistoryViewModel>().takePendingDetail();
+        if (record != null) _showHistoryDetailDialog(record);
+      });
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -199,13 +207,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   const Text('Puntajes predichos', style: TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  ...sortedScores.map((score) {
-                    final normalized = _normalizeToPercent(score.value);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Text('${_localiseTrait(score.key)}: ${normalized.toStringAsFixed(1)}%'),
-                    );
-                  }),
+                  ...sortedScores.map((score) => _buildScoreRow(score.key, score.value)),
                   const SizedBox(height: 12),
                   if ((summaryTitle != null && summaryTitle.trim().isNotEmpty) ||
                       (summaryDescription != null && summaryDescription.trim().isNotEmpty)) ...[
@@ -260,10 +262,38 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
   }
 
-  double _normalizeToPercent(double raw) {
-    if (raw <= 1.0) return (raw * 100).clamp(0.0, 100.0);
-    if (raw <= 5.0) return ((raw - 1.0) / 4.0 * 100).clamp(0.0, 100.0);
-    if (raw <= 10.0) return (raw * 10).clamp(0.0, 100.0);
-    return raw.clamp(0.0, 100.0);
+  /// El backend puntúa cada rasgo de 0 a 10; los niveles usan los mismos cortes que el backend.
+  String _levelLabel(double score) {
+    if (score >= 8.5) return 'excelente';
+    if (score >= 6) return 'alto';
+    if (score >= 3.5) return 'medio';
+    return 'bajo';
+  }
+
+  Widget _buildScoreRow(String trait, double score) {
+    final value = score.clamp(0.0, 10.0);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(_localiseTrait(trait))),
+              Text('${value.toStringAsFixed(1)} / 10 · ${_levelLabel(value)}',
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+            ],
+          ),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(
+            value: value / 10,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(3),
+            color: const Color(0xFF5a55a2),
+            backgroundColor: const Color(0xFFedeeef),
+          ),
+        ],
+      ),
+    );
   }
 }
