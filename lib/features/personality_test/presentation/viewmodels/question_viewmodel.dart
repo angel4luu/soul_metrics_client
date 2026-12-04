@@ -26,7 +26,18 @@ class QuestionViewModel extends ChangeNotifier {
 
   Map<String, int> get answers => _answers;
 
+  bool get hasProgress => _answers.isNotEmpty;
+
+  /// Deja la evaluación en blanco: cada vez que se entra al test se empieza desde la pregunta 1.
+  void reset() {
+    _answers.clear();
+    currentIndex = 0;
+    result = null;
+    error = null;
+  }
+
   Future<void> loadQuestions() async {
+    reset();
     isLoading = true;
     error = null;
     notifyListeners();

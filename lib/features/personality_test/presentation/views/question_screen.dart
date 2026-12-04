@@ -26,7 +26,13 @@ class _QuestionScreenState extends State<QuestionScreen> {
   Widget build(BuildContext context) {
     final viewModel = context.watch<QuestionViewModel>();
 
-    return Scaffold(
+    return PopScope(
+      // El botón "atrás" del sistema también pide confirmación si hay respuestas.
+      canPop: !viewModel.hasProgress,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmExit();
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
         backgroundColor: Colors.white,
@@ -40,8 +46,7 @@ class _QuestionScreenState extends State<QuestionScreen> {
         ),
         actions: [
           TextButton.icon(
-            // SOLUCIÓN: Cambiado a context.pop() nativo de GoRouter
-            onPressed: () => context.pop(),
+            onPressed: _confirmExit,
             icon: const Icon(Icons.close, size: 18, color: Color(0xFF767682)),
             label: const Text('Salir', style: TextStyle(color: Color(0xFF767682))),
           )
@@ -56,7 +61,46 @@ class _QuestionScreenState extends State<QuestionScreen> {
           : viewModel.error != null
               ? Center(child: Text('Error: ${viewModel.error}', style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)))
               : _buildQuestionnaireContent(viewModel),
+      ),
     );
+  }
+
+  /// "/test" se abre con context.go (reemplaza la ruta), así que no hay nada debajo a lo que
+  /// hacer pop: se vuelve explícitamente al inicio.
+  void _leaveTest() {
+    context.read<QuestionViewModel>().reset();
+    context.go('/');
+  }
+
+  Future<void> _confirmExit() async {
+    if (!context.read<QuestionViewModel>().hasProgress) {
+      _leaveTest();
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        icon: const Icon(Icons.warning_amber_rounded, color: Color(0xFFB3261E), size: 32),
+        title: Text('¿Salir de la evaluación?', style: TextStyle(color: primaryColor, fontWeight: FontWeight.bold)),
+        content: const Text(
+          'Se perderán las respuestas que llevas. La próxima vez empezarás desde la pregunta 1.',
+          style: TextStyle(height: 1.4, color: Color(0xFF454651)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text('Continuar test', style: TextStyle(color: primaryColor)),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E)),
+            child: const Text('Salir'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) _leaveTest();
   }
 
   Widget _buildQuestionnaireContent(QuestionViewModel viewModel) {
@@ -350,8 +394,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
                   Expanded(
                     child: OutlinedButton(
                       onPressed: () {
-                        context.pop(); // Cierra modal flotante
-                        context.pop(); // Regresa a la vista anterior a la evaluación limpia
+                        Navigator.of(modalContext).pop(); // Cierra modal flotante
+                        _leaveTest(); // No hay ruta debajo de /test: vuelve al inicio
                       },
                       style: OutlinedButton.styleFrom(
                         foregroundColor: primaryColor,
@@ -371,7 +415,8 @@ class _QuestionScreenState extends State<QuestionScreen> {
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () {
-                        context.pop(); // Cierra el modal de forma limpia
+                        Navigator.of(modalContext).pop(); // Cierra el modal de forma limpia
+                        context.read<QuestionViewModel>().reset();
                         context.go('/results'); // Redirige directamente a la pestaña global de resultados
                       },
                       child: const Text('Ver resultados'),
