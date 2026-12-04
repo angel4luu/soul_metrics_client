@@ -29,8 +29,9 @@ class HistoryItemModel extends HistoryItem {
       predictedScores: scoresMap,
       traitDescriptions: Map<String, String>.from(json['trait_descriptions'] ?? {}),
       graphicsData: json['graphics_data'] ?? {},
-      createdAt: json['created_at'] != null 
-          ? DateTime.parse(json['created_at']) 
+      // El backend envía la fecha en UTC: se convierte a la hora local del dispositivo.
+      createdAt: json['created_at'] != null
+          ? DateTime.parse(json['created_at']).toLocal()
           : DateTime.now(),
     );
   }
